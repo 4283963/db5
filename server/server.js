@@ -48,8 +48,33 @@ function serveStatic(req, res) {
   });
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0']);
+
+function isPrivateIp(host) {
+  return /^10\.\d+\.\d+\.\d+$/.test(host)
+    || /^192\.168\.\d+\.\d+$/.test(host)
+    || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host);
+}
+
+function originAllowed(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  let host;
+  try { host = new URL(origin).hostname; } catch { return false; }
+  if (LOCAL_HOSTS.has(host) || isPrivateIp(host)) return true;
+  const reqHost = req.headers.host || '';
+  const originHostPort = origin.replace(/^https?:\/\//, '');
+  return originHostPort === reqHost;
+}
+
 const server = http.createServer(serveStatic);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({
+  server,
+  verifyClient: (info, cb) => {
+    if (originAllowed(info.req)) cb(true);
+    else cb(false, 403, 'Forbidden origin');
+  }
+});
 
 const sessions = new SessionManager();
 const wsToSession = new Map();
@@ -99,7 +124,7 @@ wss.on('connection', (ws) => {
   });
 });
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 8099;
 server.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });
