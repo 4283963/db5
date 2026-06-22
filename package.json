@@ -1,0 +1,13 @@
+{
+  "name": "pixel-avg-framework",
+  "version": "1.0.0",
+  "description": "怀旧风 2D 像素文字冒险游戏框架（Canvas 前端 + Node.js WebSocket 后端）",
+  "type": "module",
+  "scripts": {
+    "start": "node server/server.js",
+    "dev": "node server/server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

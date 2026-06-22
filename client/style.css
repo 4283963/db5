@@ -1,0 +1,52 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: crosshair;
+  font-family: 'VT323', monospace;
+  background:
+    radial-gradient(ellipse at center, #0a0510 0%, #000 70%, #000 100%);
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.85) 100%);
+  z-index: 10;
+}
+
+#game {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  width: min(100vw, 177.78vh);
+  height: min(56.25vw, 100vh);
+  max-width: 960px;
+  max-height: 540px;
+  background: #1a1033;
+  box-shadow:
+    0 0 40px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(79, 214, 232, 0.15),
+    inset 0 0 120px rgba(0, 0, 0, 0.55);
+  border-radius: 2px;
+  display: block;
+}
