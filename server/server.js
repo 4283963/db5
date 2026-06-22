@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { MSG, ERR, safeParse } from '../shared/protocol.js';
 import { SessionManager } from './session.js';
-import { transition, getInitPayload } from './stateMachine.js';
+import { transition, getInitPayload, rest } from './stateMachine.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR = path.resolve(__dirname, '../client');
@@ -107,6 +107,9 @@ wss.on('connection', (ws) => {
         send(ws, result);
         break;
       }
+      case MSG.REST:
+        send(ws, rest(session));
+        break;
       case MSG.HEARTBEAT:
         send(ws, { type: MSG.HEARTBEAT });
         break;

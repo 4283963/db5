@@ -10,6 +10,10 @@ const SCENE_H = 150;
 const DIALOG_Y = 152;
 const DIALOG_H = 58;
 const CHOICE_Y = 212;
+const STAMINA_Y = 246;
+const STAMINA_H = 18;
+const REST_BTN_Y = 216;
+const REST_BTN_H = 36;
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -26,6 +30,8 @@ export function createRenderer(canvas) {
     error: null,
     ending: null,
     showHint: false,
+    restRecovered: 0,
+    restFlashT: 0,
     _lastT: 0,
     _acc: 0
   };
@@ -50,15 +56,28 @@ export function createRenderer(canvas) {
     state._acc = 0;
     computeChoiceRects();
   }
-  function setActionPoints(ap, max) {
+  function setActionPoints(ap, max, recovered = 0) {
     state.actionPoints = ap;
     if (max != null) state.maxActionPoints = max;
+    if (recovered > 0) {
+      state.restRecovered = recovered;
+      state.restFlashT = 1800;
+    }
   }
   const setStatus = (s) => { state.status = s; };
+  function isExhausted() {
+    const node = state.node;
+    if (!node || !node.choices || node.choices.length === 0) return false;
+    return node.choices.every(c => state.actionPoints < c.cost);
+  }
   function selectChoice(i) {
+    if (isExhausted()) return;
     const n = state.node && state.node.choices ? state.node.choices.length : 0;
     if (n === 0) return;
     state.selectedChoice = (i % n + n) % n;
+  }
+  function getRestBtnRect() {
+    return { x: 40, y: REST_BTN_Y, w: W - 80, h: REST_BTN_H };
   }
   const hoverChoice = (i) => { state.hoverChoice = i; };
   function setError(code, message) {
@@ -94,7 +113,11 @@ export function createRenderer(canvas) {
       state.error.timer -= dt;
       if (state.error.timer <= 0) state.error = null;
     }
-    state.showHint = isTypingDone() && !state.ending && !!state.node;
+    if (state.restFlashT > 0) {
+      state.restFlashT -= dt;
+      if (state.restFlashT <= 0) state.restRecovered = 0;
+    }
+    state.showHint = isTypingDone() && !state.ending && !!state.node && !isExhausted();
   }
 
   function wrapText(text, x, y, maxW, lineH) {
@@ -129,11 +152,11 @@ export function createRenderer(canvas) {
     drawSignalBars(ctx, W - 22, 4, lvl);
   }
 
-  function renderDialog(t) {
+  function renderDialog(t, exhausted = false) {
     const node = state.node;
     ctx.fillStyle = PAL.dark;
     ctx.fillRect(4, DIALOG_Y, W - 8, DIALOG_H);
-    ctx.strokeStyle = PAL.cyan;
+    ctx.strokeStyle = exhausted ? PAL.red : PAL.cyan;
     ctx.lineWidth = 1;
     ctx.strokeRect(4.5, DIALOG_Y + 0.5, W - 9, DIALOG_H - 1);
 
@@ -149,8 +172,6 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PAL.green;
     wrapText(node.text.slice(0, state.charsShown), 60, DIALOG_Y + 22, W - 70, 14);
 
-    renderChoices(t);
-
     if (state.showHint) {
       ctx.font = '8px "Press Start 2P", monospace';
       ctx.fillStyle = (Math.floor(t / 400) % 2) ? PAL.cyan : PAL.accent;
@@ -162,23 +183,73 @@ export function createRenderer(canvas) {
 
   function renderChoices(t) {
     const choices = state.node && state.node.choices ? state.node.choices : [];
+    const exhausted = isExhausted();
     for (let i = 0; i < choices.length; i++) {
       const r = choiceRects[i];
       const c = choices[i];
-      const isSel = i === state.selectedChoice;
-      const isHov = i === state.hoverChoice;
-      if (isSel || isHov) {
+      const isSel = !exhausted && i === state.selectedChoice;
+      const isHov = !exhausted && i === state.hoverChoice;
+      const disabled = exhausted || state.actionPoints < c.cost;
+      if (!disabled && (isSel || isHov)) {
         ctx.fillStyle = 'rgba(79,214,232,0.16)';
         ctx.fillRect(r.x, r.y, r.w, r.h);
       }
       ctx.font = '14px "VT323", monospace';
       ctx.textBaseline = 'top';
       ctx.textAlign = 'left';
-      ctx.fillStyle = (isSel || isHov) ? PAL.cyan : PAL.green;
+      ctx.fillStyle = disabled ? '#555566' : ((isSel || isHov) ? PAL.cyan : PAL.green);
       const arrow = isSel ? '\u25B6' : ' ';
       const cost = c.cost > 0 ? ` [${c.cost}]` : '';
       ctx.fillText(`${arrow} ${c.label}${cost}`, r.x + 4, r.y + 1);
     }
+  }
+
+  function renderStamina(t) {
+    const ratio = state.maxActionPoints > 0 ? state.actionPoints / state.maxActionPoints : 0;
+    const fillW = Math.max(0, Math.floor((W - 20) * ratio));
+    ctx.fillStyle = PAL.dark;
+    ctx.fillRect(10, STAMINA_Y, W - 20, STAMINA_H);
+    ctx.strokeStyle = PAL.green;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(10.5, STAMINA_Y + 0.5, W - 21, STAMINA_H - 1);
+    if (fillW > 0) {
+      ctx.fillStyle = PAL.green;
+      ctx.fillRect(11, STAMINA_Y + 1, fillW - 2, STAMINA_H - 2);
+    }
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillStyle = PAL.accent;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText(`STAMINA ${state.actionPoints}/${state.maxActionPoints}`, 14, STAMINA_Y + STAMINA_H / 2);
+    if (state.restRecovered > 0 && state.restFlashT > 0) {
+      const a = Math.min(1, state.restFlashT / 600);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = PAL.green;
+      ctx.font = '10px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`+${state.restRecovered} AP`, W / 2, STAMINA_Y - 8);
+      ctx.globalAlpha = 1;
+      ctx.textAlign = 'left';
+    }
+  }
+
+  function renderRestBtn(t) {
+    const r = getRestBtnRect();
+    const hover = state.hoverChoice === -2;
+    ctx.fillStyle = hover ? PAL.cyan : PAL.green;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = PAL.dark;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    ctx.fillStyle = PAL.dark;
+    ctx.font = '12px "Press Start 2P", monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillText('🏨  INN REST  +5 AP', W / 2, r.y + r.h / 2);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.accent;
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillText('(体力耗尽 请点击休息)', r.x + 10, r.y + 10);
   }
 
   function renderScanlines() {
@@ -233,14 +304,23 @@ export function createRenderer(canvas) {
 
     drawScene(ctx, state.node ? state.node.scene : 'void', W, SCENE_H, t);
     renderHUD(t);
-    if (state.node) renderDialog(t);
+    if (state.node) {
+      if (isExhausted()) {
+        renderDialog(t, true);
+        renderRestBtn(t);
+      } else {
+        renderDialog(t);
+        renderChoices(t);
+      }
+    }
+    renderStamina(t);
     renderScanlines();
     if (state.error) renderError(t);
   }
 
   return {
     state, setNode, setActionPoints, setStatus, selectChoice, hoverChoice,
-    setError, setEnding, advanceTypewriter, isTypingDone, tick, render,
-    getChoiceRects, getSelectedChoice, getNode
+    setError, setEnding, advanceTypewriter, isTypingDone, isExhausted, tick, render,
+    getChoiceRects, getSelectedChoice, getNode, getRestBtnRect
   };
 }

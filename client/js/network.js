@@ -3,7 +3,7 @@ import { MSG } from '../../shared/protocol.js';
 const RECONNECT_MS = 2000;
 const HEARTBEAT_MS = 15000;
 
-export function createNetwork({ onInit, onNode, onEnding, onError, onStatus }) {
+export function createNetwork({ onInit, onNode, onEnding, onError, onStatus, onRestResult }) {
   let ws = null;
   let heartbeat = null;
   let reconnectTimer = null;
@@ -49,6 +49,7 @@ export function createNetwork({ onInit, onNode, onEnding, onError, onStatus }) {
         case MSG.NODE:    if (onNode) onNode(data); break;
         case MSG.ENDING:  if (onEnding) onEnding(data); break;
         case MSG.ERROR:   if (onError) onError(data); break;
+        case MSG.REST_RESULT: if (onRestResult) onRestResult(data); break;
         case MSG.HEARTBEAT: break;
         default: break;
       }
@@ -67,6 +68,10 @@ export function createNetwork({ onInit, onNode, onEnding, onError, onStatus }) {
     send({ type: MSG.CHOOSE, choiceIndex: index });
   }
 
+  function rest() {
+    send({ type: MSG.REST });
+  }
+
   function stop() {
     stopped = true;
     clearTimeout(reconnectTimer);
@@ -79,5 +84,5 @@ export function createNetwork({ onInit, onNode, onEnding, onError, onStatus }) {
   }
 
   connect();
-  return { choose, stop, send, connect };
+  return { choose, rest, stop, send, connect };
 }

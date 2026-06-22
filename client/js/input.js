@@ -3,7 +3,8 @@ const H = 270;
 
 export function createInput(canvas, {
   onUp, onDown, onSelect, onAdvance,
-  onHoverChoice, onClickChoice, getChoiceAt
+  onHoverChoice, onClickChoice, getChoiceAt,
+  onHover, onClick
 }) {
   function toLogical(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
@@ -48,17 +49,22 @@ export function createInput(canvas, {
   }
 
   function onMove(e) {
+    const p = toLogical(e.clientX, e.clientY);
     const idx = pick(e.clientX, e.clientY);
     if (onHoverChoice) onHoverChoice(idx);
+    if (onHover) onHover(p.x, p.y);
   }
 
   function onLeave() {
     if (onHoverChoice) onHoverChoice(-1);
+    if (onHover) onHover(-1, -1);
   }
 
   function onClick(e) {
+    const p = toLogical(e.clientX, e.clientY);
     const idx = pick(e.clientX, e.clientY);
     if (onClickChoice) onClickChoice(idx);
+    if (onClick) onClick(p.x, p.y);
   }
 
   window.addEventListener('keydown', onKeyDown);

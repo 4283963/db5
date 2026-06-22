@@ -9,10 +9,14 @@ export const MSG = {
   INIT: 'init',
   NODE: 'node',
   CHOOSE: 'choose',
+  REST: 'rest',
+  REST_RESULT: 'rest_result',
   ERROR: 'error',
   ENDING: 'ending',
   HEARTBEAT: 'heartbeat'
 };
+
+export const REST_RECOVER_AMOUNT = 5;
 
 export const ERR = {
   NO_AP: 'NO_ACTION_POINTS',

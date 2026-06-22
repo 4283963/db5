@@ -1,4 +1,4 @@
-import { ERR, isEnding } from '../shared/protocol.js';
+import { ERR, isEnding, REST_RECOVER_AMOUNT } from '../shared/protocol.js';
 import { getStoryNode } from './story.js';
 
 export function transition(session, choiceIndex) {
@@ -36,5 +36,16 @@ export function getInitPayload(session) {
     node: getStoryNode(session.currentNodeId),
     actionPoints: session.actionPoints,
     maxActionPoints: session.maxActionPoints
+  };
+}
+
+export function rest(session) {
+  const recovered = Math.min(REST_RECOVER_AMOUNT, session.maxActionPoints - session.actionPoints);
+  session.actionPoints += recovered;
+  return {
+    type: 'rest_result',
+    actionPoints: session.actionPoints,
+    maxActionPoints: session.maxActionPoints,
+    recovered
   };
 }
